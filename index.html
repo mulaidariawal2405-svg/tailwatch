@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TailWatch — Long-Tail Solana Token Screener</title>
+<meta name="description" content="Screen, score and paper-trade Solana's long-tail tokens with CoinGecko data. Risk is visible before you size a position.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">📡 TailWatch</span>
+    <span class="tagline">Long-tail Solana tokens, screened with CoinGecko data. Risk first, hype last.</span>
+  </div>
+  <div class="top-actions">
+    <span id="apiStatus" class="pill">CoinGecko: public API</span>
+    <button id="apiKeyBtn" class="btn ghost">API Key</button>
+    <button id="walletBtn" class="btn primary">Connect Phantom</button>
+  </div>
+</header>
+
+<section class="market-bar" id="marketBar">
+  <div class="stat"><span class="label">SOL price</span><span class="value" id="solPrice">—</span></div>
+  <div class="stat"><span class="label">Global market cap</span><span class="value" id="ecoMcap">—</span></div>
+  <div class="stat"><span class="label">Tokens screened</span><span class="value" id="tokenCount">—</span></div>
+  <div class="stat"><span class="label">Paper balance</span><span class="value" id="paperBalance">—</span></div>
+  <div class="stat"><span class="label">Wallet</span><span class="value" id="walletInfo">Not connected</span></div>
+</section>
+
+<main class="layout">
+  <section class="panel screener">
+    <div class="panel-head">
+      <h2 id="screenerTitle">Long-Tail Screener <span class="sub">trending + new Solana pools · CoinGecko onchain</span></h2>
+      <div class="tabs">
+        <button id="tabPools" class="btn ghost small active">Long Tail</button>
+        <button id="tabCoins" class="btn ghost small">Established</button>
+      </div>
+      <div class="filters">
+        <label>Market cap
+          <select id="mcapFilter">
+            <option value="all">All</option>
+            <option value="lt1">&lt; $1M</option>
+            <option value="1-10">$1M – $10M</option>
+            <option value="10-100">$10M – $100M</option>
+            <option value="gt100">&gt; $100M</option>
+          </select>
+        </label>
+        <label>Sort
+          <select id="sortSelect">
+            <option value="mcap_asc">Market cap ↑ (long tail first)</option>
+            <option value="mcap_desc">Market cap ↓</option>
+            <option value="vol_desc">Volume ↓</option>
+            <option value="chg_desc">24h change ↓</option>
+            <option value="chg_asc">24h change ↑</option>
+            <option value="risk_asc">Risk score ↑ (safest first)</option>
+          </select>
+        </label>
+        <input id="searchInput" type="search" placeholder="Search token…" aria-label="Search token">
+        <button id="refreshBtn" class="btn ghost">Refresh</button>
+      </div>
+    </div>
+    <div id="screenerStatus" class="status">Loading tokens from CoinGecko…</div>
+    <div class="table-wrap">
+      <table id="screenerTable">
+        <thead>
+          <tr>
+            <th>Token</th><th>Price</th><th>24h</th><th>Market cap / FDV</th>
+            <th>24h volume</th><th id="liqHead">Liquidity</th><th>Risk</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="screenerBody"></tbody>
+      </table>
+    </div>
+    <p class="fineprint">Data by CoinGecko. Prices are indicative and refresh on demand; the public API is rate-limited, so add an Analyst key in Settings for heavier use.</p>
+  </section>
+
+  <aside class="panel detail" id="detailPanel">
+    <div class="panel-head"><h2 id="detailTitle">Select a token</h2></div>
+    <div id="detailEmpty" class="status">Click any row in the screener to inspect it: price chart, onchain data, holder concentration and a full risk breakdown.</div>
+    <div id="detailBody" hidden>
+      <div class="detail-price"><span id="detailPrice">—</span><span id="detailChg" class="chg">—</span></div>
+      <canvas id="chartCanvas" width="640" height="220" aria-label="7-day price chart"></canvas>
+      <div class="risk-box">
+        <div class="risk-head"><span>Risk score</span><strong id="riskScore">—</strong></div>
+        <div class="risk-bar"><div id="riskFill"></div></div>
+        <ul id="riskFactors" class="risk-factors"></ul>
+      </div>
+      <dl class="kv" id="detailStats"></dl>
+      <div class="onchain" id="onchainBox">
+        <h3>Solana onchain</h3>
+        <div id="onchainStatus" class="status">—</div>
+        <dl class="kv" id="onchainStats"></dl>
+      </div>
+      <div class="trade-box">
+        <h3>Paper trade <span class="sub">(simulated, no real funds)</span></h3>
+        <div class="trade-row">
+          <input id="tradeAmount" type="number" min="1" step="1" value="100" aria-label="Amount in USD">
+          <span class="usd">USD</span>
+          <select id="tradeReason" aria-label="Reason for this trade">
+            <option value="Low risk score">Low risk score</option>
+            <option value="Strong volume vs market cap">Strong volume vs market cap</option>
+            <option value="New listing momentum">New listing momentum</option>
+            <option value="Oversold bounce setup">Oversold bounce setup</option>
+            <option value="Diversifying long tail">Diversifying long tail</option>
+          </select>
+        </div>
+        <div class="trade-row">
+          <button id="buyBtn" class="btn buy">Paper Buy</button>
+          <button id="sellBtn" class="btn sell">Paper Sell</button>
+        </div>
+        <p id="tradeMsg" class="status"></p>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<section class="layout bottom">
+  <div class="panel">
+    <div class="panel-head"><h2>Paper Portfolio <span class="sub">virtual $10,000 start · stored locally</span></h2>
+      <button id="resetPaperBtn" class="btn ghost small">Reset paper account</button>
+    </div>
+    <div id="portfolioStatus" class="status">No paper positions yet. Buy a token from the detail panel to start.</div>
+    <div class="table-wrap">
+      <table id="portfolioTable">
+        <thead><tr><th>Token</th><th>Qty</th><th>Avg entry</th><th>Price now</th><th>Value</th><th>PnL</th><th></th></tr></thead>
+        <tbody id="portfolioBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Decision Log <span class="sub">why every paper trade was made</span></h2></div>
+    <div id="logStatus" class="status">Every paper trade is logged here with the price, risk score and 24h change at the moment of the trade, so the decision can be audited later.</div>
+    <div class="table-wrap">
+      <table id="logTable">
+        <thead><tr><th>Time</th><th>Token</th><th>Side</th><th>Price</th><th>Amount</th><th>Risk</th><th>24h</th><th>Reason</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>Data by <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a> · Solana data via public Solana RPC. TailWatch is a paper-trading research tool built for the Long Tail CoinGecko API Hackathon on Solana (1–15 Dec 2026). Nothing here is financial advice, and no real funds are used.</p>
+</footer>
+
+<div id="apiModal" class="modal" hidden>
+  <div class="modal-card">
+    <h3>CoinGecko API key (optional)</h3>
+    <p>The demo works without a key on the public CoinGecko API. Paste an Analyst key here to use the Pro API with higher limits. The key is stored only in this browser (localStorage) and is never sent to our servers or committed anywhere.</p>
+    <input id="apiKeyInput" type="password" placeholder="CG-xxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+    <div class="modal-actions">
+      <button id="saveKeyBtn" class="btn primary">Save key</button>
+      <button id="clearKeyBtn" class="btn ghost">Remove key</button>
+      <button id="closeModalBtn" class="btn ghost">Close</button>
+    </div>
+    <p id="keyMsg" class="status"></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@solana/web3.js@1.98.0/lib/index.iife.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
